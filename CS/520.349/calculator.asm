@@ -25,7 +25,7 @@ display_ptr:
 ;
 start:  mov #%00010000,ptb      ;all low except for /Input_Strobe
         mov #%00111110,ddrb     ;b1, b0, com inputs, others output
-                                ;ptd is already in input mode from reset, no need to alter
+                                ;ptd is already in input mode from reset, no need to alter[
         bset 0,config1          ;disable Computer Operating Properly watchdog timer
         rsp                     ;initialize stack pointer to $00FF
         clra
@@ -75,7 +75,7 @@ handle_digit:
 	beq handle_digit_err
 	
 	;get the current input (1 or 2) base in H:X
-	bsr get_active_base
+	jsr get_active_base
 	
 	;bounds check that we have not filled input buffer
 	lda {BYTE_LENGTH - 1},X
@@ -83,7 +83,7 @@ handle_digit:
 	bne handle_digit_err
 	
 	pula
-	bsr shift_nibbles_left
+	jsr shift_nibbles_left
 	
 	clr display_ptr		;window pinned to LSD if typing
 	jsr display
@@ -100,7 +100,7 @@ key_slide_left:
 	bhs invalid_op
 	
 	;check nonzero above display_ptr + 8 before sliding
-	bsr check_msd
+	jsr check_msd
 	beq invalid_op
 	
 	inc display_ptr
@@ -128,7 +128,7 @@ key_backspace:
 	bsr check_empty
 	beq invalid_op
 	
-	bsr shift_nibbles_right
+	jsr shift_nibbles_right
 	
 	jsr display
 	bra collect_input
@@ -147,7 +147,7 @@ clear_loop:
 	
 	clr display_ptr
 	jsr display
-	bra collect_input
+	jmp collect_input
 	
 key_plus:
 	;check not already on input2 or sum
@@ -158,7 +158,7 @@ key_plus:
 	
 	clr display_ptr
 	jsr display
-	bra collect_input
+	jmp collect_input
 	
 key_equals:
 	lda active_buf
@@ -170,14 +170,14 @@ key_equals:
 	
 	clr display_ptr
 	jsr display
-	bra collect_input
+	jmp collect_input
 	
 invalid_op:
 	lda #20
 	jsr tone
-	bra collect_input
+	jmp collect_input
 ;
-;
+; Puts address of the base of the active buffer in H:X.
 ;
 get_active_base:
 	lda active_buf
@@ -211,30 +211,162 @@ chk_loop:
 	pulx
 	tsta
 	rts
+;
+; Checks if non-zero digits exist above (display_ptr + 8).
+; Returns Z = 0 if valid to slide, otherwise Z = 1 means slide invalid.
+;
+check_msd:
+	pshx
+	pshh
+	bsr get_active_base
+	lda display_ptr
+	add #8			;A = first nibble index above window
+	lsra			;A = byte offset, Carry = odd nibble flag
+	clrh
+	psha			;save byte offset
+	txa
+	add 1,sp
+	tax			;H:X now points to buffer byte at start offset
+	pula			;A = byte offset
 	
-; From this point on, all remaining subroutines are key to this program
+	;Remaining bytes to check = BYTE_LENGTH - byte offset
+	psha
+	lda #BYTE_LENGTH
+	sub 1,sp
+	sta 1,sp		;1,sp is the loop counter
+	
+	;Check first byte
+	brset 0,display_ptr,cmsd_high_only
+	lda ,X
+	bne cmsd_found
+	bra cmsd_next
+	
+cmsd_high_only:
+	lda ,X
+	and #$F0		;only top nibble is above window
+	bne cmsd_found
+	
+cmsd_next:
+	aix #1
+	dec 1,sp
+	beq cmsd_empty
+	
+cmsd_loop:
+	lda ,X
+	bne cmsd_found
+	aix #1
+	dec 1,sp
+	bne cmsd_loop
+	
+cmsd_empty:
+	pula
+	pulh
+	pulx
+	clra			;Z=1 (all zero)
+	rts
+	
+cmsd_found:
+	pula
+	pulh
+	pulx
+	lda #1			;Z=0
+	rts
 ;
-; Add
+; Shifts the active buffer left by 1 nibble and inserts the new digit in the
+; lower nibble of byte 0. This looks hard but really isn't that bad.
 ;
-add:	clc
+shift_nibbles_left:
+	psha			;2,sp = incoming digit
+	lda #BYTE_LENGTH
+	psha			;1,sp = byte counter
+	bsr get_active_base
+snl_loop:
+	lda ,X			;A = [old_high | old_low]
+	nsa			;A = [old_low | old_high]
+	psha			;1,sp = [old_low | old_high], 2,sp = count, 3,sp = incoming
+	and #$F0		;A = [old_low | 0]
+	ora 3,sp		;A = [old_low | incoming]
+	sta ,X			;update byte in RAM
+	pula			;A = [old_low | old_high]
+	and #$0F		;A = [0 | old_high]
+	sta 2,sp		;update incoming digit on stack
+	aix #1			;next byte
+	dec 1,sp		;byte counter decrement
+	bne snl_loop		;continue if there is still work to do
+	pula
+	pula
+	rts
+;
+; Counterpart to the helper above, shifts the active buffer right by 1 nibble
+; and discards the lowest nibble, inserting 0 at the top. Used for backspace.
+;
+shift_nibbles_right:
+	clra
+	psha			;2,sp = incoming nibble (starts at 0)
+	lda #BYTE_LENGTH
+	psha			;1,sp = byte counter
+	jsr get_active_base
+	aix #{BYTE_LENGTH - 1}	;highest byte in active buffer
+snr_loop:
+	lda ,X			;A = [old_high | old_low]
+	psha			;save old byte on stack
+	nsa
+	and #$F0
+	sta 3,sp		;old_low becomes incoming high nibble
+	pula			;A = [old_high | old_low]
+	nsa			;A = [old_low | old_high]
+	and #$0F		;A = [0 | old_high]
+	ora 2,sp		;merge incoming top nibble
+	sta ,X
+	aix #-1			;step down toward byte 0
+	dec 1,sp
+	bne snr_loop
+	pula
+	pula
+	rts
+	
+; From this point on, all remaining subroutines are core operations in this program
+;
+; Add two completed buffers. We have to be careful to keep the carry bit from 
+; being set in an iteration and used in the next iteration (this was an issue
+; I spent quite some time finding).
+;
+add:	lda #BYTE_LENGTH
+	psha			;1,sp = loop counter
+	clc			;clear carry before starting addition
 	clrh
 	clrx
 add_loop:
 	lda input1,X
 	adc input2,X		;add with carry
-	daa			;fix A so soum nibbles are correct
+	daa			;fix A so sum nibbles are correct
 	sta sum,X
 	
 	aix #1
-	cphx #BYTE_LENGTH
-	blo add_loop
+	dec 1,sp
+	bne add_loop
+	
+	pula
 	rts
 ;
-; Display
+; Display wrapper to blank leading zeros after getting the 7-seg masks.
 ;
 display:
 	jsr eight_digits
-	;incomplete: blank leading zeros
+	; If there are non-zero digits above the current window, don't blank
+	; Otherwise, blank leading zeros
+	jsr check_msd
+	bne blank_done
+	ldhx #digit7
+blank_loop:
+	lda ,X
+	cmp #%00111111		;7-seg pattern for '0'
+	bne blank_done		;stop at the first non-zero
+	clr ,X			;overwrite with blank
+	aix #-1
+	cphx #digit0		;preserve digit0
+	bne blank_loop
+blank_done:
 	rts
 ;
 ; Gets the ascii masks for the 7-seg display in each digit currently shown
@@ -242,11 +374,11 @@ display:
 ;
 eight_digits:
 	lda display_ptr
-	psha			;save this to be our digit ptr
-	ldhx #digit0
+	psha			;1,sp = running nibble ptr
+	ldhx #digit0		;H:X points to target 7-seg display reg
 eight_loop:
-	lda 1,sp		;read the ptr from stack
-	lsra
+	lda 1,sp		;read current nibble ptr
+	lsra			;A = byte offset; Carry = nibble select (0 = low)
 	bcs get_high_nibble
 get_low_nibble:
 	bsr read_byte
@@ -257,16 +389,38 @@ get_high_nibble:
 	nsa			;swap high and low nibble
 	and #$0F		;makes this mask work again
 store_digit:
-	jsr ascii_7seg
-	sta ,X
-	aix #1
-	inc 1,sp
-	cphx #{digit7 + 1}
+	jsr ascii_7seg		;convert BCD in A to segment mask in A
+	sta ,X			;store into corresponding digit reg
+	aix #1			;display ptr inc
+	inc 1,sp		;nibble ptr inc
+	cphx #{digit7 + 1}	;done all 8 digits?
 	blo eight_loop
-	
 	pula
 	rts
-
+;
+; Reads the byte from (active_buf + A) without corrupting display ptr in H:X.
+;
+read_byte:
+	pshx
+	ldx active_buf
+	beq rb_in1
+	cpx #1
+	beq rb_in2
+	add #sum
+	tax
+	lda ,X
+	pulx
+	rts
+rb_in1: add #input1
+	tax
+	lda ,X
+	pulx
+	rts
+rb_in2: add #input2
+	tax
+	lda ,X
+	pulx
+	rts
 	
 	
 	
