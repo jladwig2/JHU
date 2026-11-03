@@ -1,0 +1,467 @@
+
+calculator.asm         Assembled with CASM08Z  11/2/2026  11:54:49 PM  PAGE 1
+
+
+
+                        1  ; Decimal Calculator
+                        2  ; 520.349 Microprocessor Lab I
+                        3  ; Jacob Ladwig
+                        4  ; 11/03/26
+                        5  ;
+                        6  ; Computes a sum of two unsigned integers up to a 
+                           ; maximum length of 
+                        7  ; BYTE_LENGTH * 2 digits. LSD is always rightmost 
+                           ; on the 7-segment display,
+                        8  ; with keys 0-9 placing that respective digit as 
+                           ; the new LSD, shifting all
+                        9  ; other digits left once. Keys A and B shift the 
+                           ; viewing window left and right,
+                       10  ; respectively, provided there is anything to see 
+                           ; in those directions. Key C
+                       11  ; is backspace, key D is clear, key E is '+', and 
+                           ; key F is '='. The calculator
+                       12  ; supports chaining sums, with a + b = c + d = e + 
+                           ; f = g (for example). 
+                       13  ;
+ 0000                  14          base !10
+ 0000                  15          pagewidth 127
+                       16  ;
+                       17  ; Variables
+                       18  ;
+ 0000                  19  BYTE_LENGTH EQU 49
+                       20  ;
+ 008D                  21               org $8D                 ;ioJK3.asm uses RAM from $80-$8C
+                       22  ;
+ 008D                  23  input1:      rmb BYTE_LENGTH
+ 00BE                  24  input2:      rmb BYTE_LENGTH
+                       25  active_buf:
+ 00EF                  26               rmb 1                   ;0 for in1, 1 for in2, 2 for sum
+                       27  display_ptr:
+ 00F0                  28               rmb 1
+                       29  ;
+ FFFE                  30          org $FFFE
+ FFFE      ED8E        31          fdb start               ;Reset Vector
+                       32  ;
+ 0000                  33          include "ioJK3.asm"     ;provides input/output subroutines
+		       34  ;
+                      400  ; ioJK3.asm orgs its code to $EC00, the start of flash ROM
+                      401  ; Code here continues in memory at the end of the ioJK3.asm code
+                      402  ;
+                      403  start:  
+ ED8E [04] 6E1001     404       mov #%00010000,ptb       ;all low except for /Input_Strobe
+ ED91 [04] 6E3E05     405       mov #%00111110,ddrb      ;b1, b0, com inputs, others output
+                      406                                ;ptd is already in input mode from reset, no need to alter
+ ED94 [04] 101F       407       bset 0,config1           ;disable Computer Operating Properly watchdog timer
+ ED96 [01] 9C         408       rsp                      ;initialize stack pointer to $00FF
+ ED97 [01] 4F         409       clra
+ ED98 [05] CDEC37     410       jsr digit                ;turn off current sink
+                      411  
+                      412       ;clear all RAM blocks we will use
+ ED9B [03] 45008D     413       ldhx #input1
+                      414  init:        
+ ED9E [02] 7F         415       clr ,X
+ ED9F [02] AF01       416       aix #1
+ EDA1 [03] 6500F1     417       cphx #{display_ptr + 1}
+ EDA4 [03] 25F8       418       blo init
+                      419       
+ EDA6 [05] CDEF3C     420       jsr display                                     ;init display state
+ EDA9 [02] A600       421       lda #%00000000
+ EDAB [05] CDEC29     422       jsr leds
+ EDAE [01] 4F         423       clra
+                      424       
+                      425  collect_input:
+                      426       ;nop
+ EDAF [05] CDED67     427       jsr new_key                                     ;wait for input
+                      428       
+                      429       ;now we cover our branching cases
+                      430       ;these should be self-explanatory
+ EDB2 [02] A109       431       cmp #$09
+ EDB4 [03] 2317       432       bls handle_digit
+                      433       
+ EDB6 [02] A10A       434       cmp #$0A
+ EDB8 [03] 2732       435       beq key_slide_left
+                      436       
+ EDBA [02] A10B       437       cmp #$0B
+ EDBC [03] 2740       438       beq key_slide_right
+                      439       
+ EDBE [02] A10C       440       cmp #$0C
+ EDC0 [03] 2747       441       beq key_backspace
+                      442       
+ EDC2 [02] A10D       443       cmp #$0D
+ EDC4 [03] 2757       444       beq key_clear
+                      445       
+ EDC6 [02] A10E       446       cmp #$0E
+ EDC8 [03] 2768       447       beq key_plus
+                      448       
+ EDCA [03] CCEE5C     449       jmp key_equals                          ;last case, no check needed
+                      450       
+                      451  handle_digit:
+                      452       ;check if we are at max digit capacity
+ EDCD [02] 87         453       psha                                            ;save raw digit
+                      454       
+                      455       ;sum is completed, need to hit '+'
+ EDCE [03] B6EF       456       lda active_buf
+ EDD0 [02] A102       457       cmp #2
+ EDD2 [03] 2714       458       beq handle_digit_err
+                      459       
+                      460       ;get the current input (1 or 2) base in H:X
+ EDD4 [05] CDEE78     461       jsr get_active_base
+                      462       
+                      463       ;bounds check that we have not filled input buffer
+ EDD7 [03] E630       464       lda {BYTE_LENGTH - 1},X
+ EDD9 [02] A4F0       465       and #$F0                                    ;check upper nibble 
+ EDDB [03] 260B       466       bne handle_digit_err
+                      467       
+ EDDD [02] 86         468       pula
+ EDDE [05] CDEEE3     469       jsr shift_nibbles_left
+                      470       
+ EDE1 [03] 3FF0       471       clr display_ptr                         ;window pinned to LSD if typing
+ EDE3 [05] CDEF3C     472       jsr display
+ EDE6 [03] 20C7       473       bra collect_input
+                      474       
+                      475  handle_digit_err:
+ EDE8 [02] 86         476       pula
+ EDE9 [03] CCEE70     477       jmp invalid_op
+                      478       
+                      479  key_slide_left:
+                      480       ;check capacity
+ EDEC [03] B6F0       481       lda display_ptr
+ EDEE [02] A15A       482       cmp #{2*BYTE_LENGTH - 8}
+ EDF0 [03] 247E       483       bhs invalid_op
+                      484       
+                      485       ;check nonzero above display_ptr + 8 before sliding
+ EDF2 [05] CDEEA0     486       jsr check_msd
+ EDF5 [03] 2779       487       beq invalid_op
+                      488       
+ EDF7 [04] 3CF0       489       inc display_ptr
+ EDF9 [05] CDEF3C     490       jsr display
+ EDFC [03] 20B1       491       bra collect_input
+                      492  
+                      493  key_slide_right:
+                      494       ;check boundary
+ EDFE [03] B6F0       495       lda display_ptr
+ EE00 [03] 276E       496       beq invalid_op
+                      497       
+ EE02 [04] 3AF0       498       dec display_ptr
+ EE04 [05] CDEF3C     499       jsr display
+ EE07 [03] 20A6       500       bra collect_input
+                      501       
+                      502  key_backspace:
+                      503       ;check completed sum (no backspace in this case)
+ EE09 [03] B6EF       504       lda active_buf
+ EE0B [02] A102       505       cmp #2
+ EE0D [03] 2761       506       beq invalid_op
+                      507       
+ EE0F [04] AD67       508       bsr get_active_base
+                      509       
+                      510       ;check empty (doesn't make sense to delete empty)
+ EE11 [04] AD71       511       bsr check_empty
+ EE13 [03] 275B       512       beq invalid_op
+                      513       
+ EE15 [05] CDEF02     514       jsr shift_nibbles_right
+                      515       
+ EE18 [05] CDEF3C     516       jsr display
+ EE1B [03] 2092       517       bra collect_input
+                      518       
+                      519  key_clear:
+                      520       ;clear everything
+ EE1D [03] 45008D     521       ldhx #input1
+                      522  clr_loop:
+ EE20 [02] 7F         523       clr ,X
+ EE21 [02] AF01       524       aix #1
+ EE23 [03] 6500EF     525       cphx #{input2 + BYTE_LENGTH}
+ EE26 [03] 25F8       526       blo clr_loop
+                      527       
+ EE28 [03] 3FEF       528       clr active_buf
+ EE2A [03] 3FF0       529       clr display_ptr
+ EE2C [05] CDEF3C     530       jsr display
+ EE2F [03] CCEDAF     531       jmp collect_input
+                      532       
+                      533  key_plus:
+                      534       ;check not already on input2 or sum
+ EE32 [03] B6EF       535       lda active_buf
+ EE34 [03] 2706       536       beq plus_from_in1
+ EE36 [02] A102       537       cmp #2
+ EE38 [03] 270D       538       beq plus_chained
+ EE3A [03] 2034       539       bra invalid_op
+                      540       
+                      541  plus_from_in1:
+ EE3C [04] 6E01EF     542       mov #1,active_buf
+ EE3F [03] 3FF0       543       clr display_ptr
+ EE41 [05] CDEF3C     544       jsr display
+ EE44 [03] CCEDAF     545       jmp collect_input
+                      546       
+                      547  plus_chained:
+                      548       ;clear input1 to accept next operand
+ EE47 [03] 45008D     549       ldhx #input1
+                      550  clr_in1_loop:
+ EE4A [02] 7F         551       clr ,X
+ EE4B [02] AF01       552       aix #1
+ EE4D [03] 6500BE     553       cphx #{input1 + BYTE_LENGTH}
+ EE50 [03] 25F8       554       blo clr_in1_loop
+                      555       
+ EE52 [03] 3FEF       556       clr active_buf
+ EE54 [03] 3FF0       557       clr display_ptr
+ EE56 [05] CDEF3C     558       jsr display
+ EE59 [03] CCEDAF     559       jmp collect_input
+                      560       
+                      561  key_equals:
+ EE5C [03] B6EF       562       lda active_buf
+ EE5E [02] A102       563       cmp #2
+ EE60 [03] 270E       564       beq invalid_op                          ;should be completing input2
+                      565       
+ EE62 [05] CDEF26     566       jsr add
+ EE65 [04] 6E02EF     567       mov #2,active_buf
+ EE68 [03] 3FF0       568       clr display_ptr
+ EE6A [05] CDEF3C     569       jsr display
+ EE6D [03] CCEDAF     570       jmp collect_input
+                      571       
+                      572  invalid_op:
+ EE70 [02] A614       573       lda #20
+ EE72 [05] CDED76     574       jsr tone
+ EE75 [03] CCEDAF     575       jmp collect_input
+                      576  ;
+                      577  ; Puts address of the base of the active buffer in H:X.
+                      578  ;
+                      579  get_active_base:
+ EE78 [03] B6EF       580       lda active_buf
+ EE7A [03] 2704       581       beq in1
+ EE7C [03] 4500BE     582       ldhx #input2
+ EE7F [04] 81         583       rts
+ EE80 [03] 45008D     584  in1: ldhx #input1
+ EE83 [04] 81         585       rts
+                      586  ;
+                      587  ; Helper to check if the current buffer is empty. Scans using index register
+                      588  ; across BYTE_LENGTH bytes. Sets Z=1 if all zeros, Z=0 if any digits present.
+                      589  ;
+                      590  check_empty:
+ EE84 [02] 89         591       pshx
+ EE85 [02] 8B         592       pshh
+ EE86 [04] ADF0       593       bsr get_active_base
+ EE88 [02] A631       594       lda #BYTE_LENGTH
+ EE8A [02] 87         595       psha                                             ;1,sp = loop counter
+                      596  chk_loop:
+ EE8B [02] F6         597       lda ,X
+ EE8C [03] 260C       598       bne chk_not_empty
+ EE8E [02] AF01       599       aix #1
+ EE90 [05] 9E6A01     600       dec 1,sp
+ EE93 [03] 26F6       601       bne chk_loop
+                      602  
+ EE95 [02] 86         603       pula
+ EE96 [02] 8A         604       pulh
+ EE97 [02] 88         605       pulx
+ EE98 [01] 4F         606       clra
+ EE99 [04] 81         607       rts
+                      608  chk_not_empty:
+ EE9A [02] 86         609       pula
+ EE9B [02] 8A         610       pulh
+ EE9C [02] 88         611       pulx
+ EE9D [02] A601       612       lda #1
+ EE9F [04] 81         613       rts
+                      614  ;
+                      615  ; Checks if non-zero digits exist above (display_ptr + 8).
+                      616  ; Returns Z = 0 if valid to slide, otherwise Z = 1 means slide invalid.
+                      617  ;
+                      618  check_msd:
+ EEA0 [02] 89         619       pshx
+ EEA1 [02] 8B         620       pshh
+ EEA2 [04] ADD4       621       bsr get_active_base
+ EEA4 [03] B6F0       622       lda display_ptr
+ EEA6 [02] AB08       623       add #8                  ;A = first nibble index above window
+ EEA8 [01] 44         624       lsra                    ;A = byte offset, Carry = odd nibble flag
+ EEA9 [01] 8C         625       clrh
+ EEAA [02] 87         626       psha                    ;save byte offset
+ EEAB [01] 9F         627       txa
+ EEAC [04] 9EEB01     628       add 1,sp
+ EEAF [01] 97         629       tax                     ;H:X now points to buffer byte at start offset
+ EEB0 [02] 86         630       pula                    ;A = byte offset
+                      631       
+                      632       ;Remaining bytes to check = BYTE_LENGTH - byte offset
+ EEB1 [02] 87         633       psha
+ EEB2 [02] A631       634       lda #BYTE_LENGTH
+ EEB4 [04] 9EE001     635       sub 1,sp
+ EEB7 [04] 9EE701     636       sta 1,sp                ;1,sp is the loop counter
+                      637       
+                      638       ;Check first byte
+ EEBA [05] 00F005     639       brset 0,display_ptr,cmsd_high_only
+ EEBD [02] F6         640       lda ,X
+ EEBE [03] 261D       641       bne cmsd_found
+ EEC0 [03] 2005       642       bra cmsd_next
+                      643       
+                      644  cmsd_high_only:
+ EEC2 [02] F6         645       lda ,X
+ EEC3 [02] A4F0       646       and #$F0                ;only top nibble is above window
+ EEC5 [03] 2616       647       bne cmsd_found
+                      648       
+                      649  cmsd_next:
+ EEC7 [02] AF01       650       aix #1
+ EEC9 [05] 9E6A01     651       dec 1,sp
+ EECC [03] 270A       652       beq cmsd_empty
+                      653       
+                      654  cmsd_loop:
+ EECE [02] F6         655       lda ,X
+ EECF [03] 260C       656       bne cmsd_found
+ EED1 [02] AF01       657       aix #1
+ EED3 [05] 9E6A01     658       dec 1,sp
+ EED6 [03] 26F6       659       bne cmsd_loop
+                      660       
+                      661  cmsd_empty:
+ EED8 [02] 86         662       pula
+ EED9 [02] 8A         663       pulh
+ EEDA [02] 88         664       pulx
+ EEDB [01] 4F         665       clra                    ;Z=1 (all zero)
+ EEDC [04] 81         666       rts
+                      667       
+                      668  cmsd_found:
+ EEDD [02] 86         669       pula
+ EEDE [02] 8A         670       pulh
+ EEDF [02] 88         671       pulx
+ EEE0 [02] A601       672       lda #1                  ;Z=0
+ EEE2 [04] 81         673       rts
+                      674  ;
+                      675  ; Shifts the active buffer left by 1 nibble and inserts the new digit in the
+                      676  ; lower nibble of byte 0. This looks hard but really isn't that bad.
+                      677  ;
+                      678  shift_nibbles_left:
+ EEE3 [02] 87         679       psha                    ;2,sp = incoming digit
+ EEE4 [02] A631       680       lda #BYTE_LENGTH
+ EEE6 [02] 87         681       psha                    ;1,sp = byte counter
+ EEE7 [04] AD8F       682       bsr get_active_base
+                      683  snl_loop:
+ EEE9 [02] F6         684       lda ,X                  ;A = [old_high | old_low]
+ EEEA [03] 62         685       nsa                     ;A = [old_low | old_high]
+ EEEB [02] 87         686       psha                    ;1,sp = [old_low | old_high], 2,sp = count, 3,sp = incoming
+ EEEC [02] A4F0       687       and #$F0                ;A = [old_low | 0]
+ EEEE [04] 9EEA03     688       ora 3,sp                ;A = [old_low | incoming]
+ EEF1 [02] F7         689       sta ,X                  ;update byte in RAM
+ EEF2 [02] 86         690       pula                    ;A = [old_low | old_high]
+ EEF3 [02] A40F       691       and #$0F                ;A = [0 | old_high]
+ EEF5 [04] 9EE702     692       sta 2,sp                ;update incoming digit on stack
+ EEF8 [02] AF01       693       aix #1                  ;next byte
+ EEFA [05] 9E6A01     694       dec 1,sp                ;byte counter decrement
+ EEFD [03] 26EA       695       bne snl_loop            ;continue if there is still work to do
+ EEFF [02] 86         696       pula
+ EF00 [02] 86         697       pula
+ EF01 [04] 81         698       rts
+                      699  ;
+                      700  ; Counterpart to the helper above, shifts the active buffer right by 1 nibble
+                      701  ; and discards the lowest nibble, inserting 0 at the top. Used for backspace.
+                      702  ;
+                      703  shift_nibbles_right:
+ EF02 [01] 4F         704       clra
+ EF03 [02] 87         705       psha                    ;2,sp = incoming nibble (starts at 0)
+ EF04 [02] A631       706       lda #BYTE_LENGTH
+ EF06 [02] 87         707       psha                    ;1,sp = byte counter
+ EF07 [05] CDEE78     708       jsr get_active_base
+ EF0A [02] AF30       709       aix #{BYTE_LENGTH - 1}  ;highest byte in active buffer
+                      710  snr_loop:
+ EF0C [02] F6         711       lda ,X                  ;A = [old_high | old_low]
+ EF0D [02] 87         712       psha                    ;save old byte on stack
+ EF0E [03] 62         713       nsa
+ EF0F [02] A40F       714       and #$0F
+ EF11 [04] 9EEA03     715       ora 3,sp
+ EF14 [02] F7         716       sta ,X
+                      717       
+ EF15 [02] 86         718       pula                    ;A = [old_high | old_low]
+ EF16 [03] 62         719       nsa                     ;A = [old_low | old_high]
+ EF17 [02] A4F0       720       and #$F0                ;A = [0 | old_high]
+ EF19 [04] 9EE702     721       sta 2,sp                ;merge incoming top nibble
+                      722       
+ EF1C [02] AFFF       723       aix #-1                 ;step down toward byte 0
+ EF1E [05] 9E6A01     724       dec 1,sp
+ EF21 [03] 26E9       725       bne snr_loop
+                      726       
+ EF23 [02] 86         727       pula
+ EF24 [02] 86         728       pula
+ EF25 [04] 81         729       rts
+                      730       
+                      731  ; From this point on, all remaining subroutines are core operations in this program
+                      732  ;
+                      733  ; Add two completed buffers. We have to be careful to keep the carry bit from 
+                      734  ; being set in an iteration and used in the next iteration (this was an issue
+                      735  ; I spent quite some time finding).
+                      736  ;
+ EF26 [02] A631       737  add: lda #BYTE_LENGTH
+ EF28 [02] 87         738       psha                    ;1,sp = loop counter
+ EF29 [01] 98         739       clc                     ;clear carry before starting addition
+ EF2A [01] 8C         740       clrh
+ EF2B [01] 5F         741       clrx
+                      742  add_loop:
+ EF2C [03] E68D       743       lda input1,X
+ EF2E [03] E9BE       744       adc input2,X            ;add with carry
+ EF30 [02] 72         745       daa                     ;fix A so sum nibbles are correct
+ EF31 [03] E7BE       746       sta input2,X
+                      747       
+ EF33 [02] AF01       748       aix #1
+ EF35 [05] 9E6A01     749       dec 1,sp
+ EF38 [03] 26F2       750       bne add_loop
+                      751       
+ EF3A [02] 86         752       pula
+ EF3B [04] 81         753       rts
+                      754  ;
+                      755  ; Display wrapper to blank leading zeros after getting the 7-seg masks.
+                      756  ;
+                      757  display:
+ EF3C [05] CDEF55     758       jsr eight_digits
+                      759       ; If there are non-zero digits above the current window, don't blank
+                      760       ; Otherwise, blank leading zeros
+ EF3F [05] CDEEA0     761       jsr check_msd
+ EF42 [03] 2610       762       bne blank_done
+ EF44 [03] 450087     763       ldhx #digit7
+                      764  blank_loop:
+ EF47 [02] F6         765       lda ,X
+ EF48 [02] A13F       766       cmp #%00111111          ;7-seg pattern for '0'
+ EF4A [03] 2608       767       bne blank_done          ;stop at the first non-zero
+ EF4C [02] 7F         768       clr ,X                  ;overwrite with blank
+ EF4D [02] AFFF       769       aix #-1
+ EF4F [03] 650080     770       cphx #digit0            ;preserve digit0
+ EF52 [03] 26F3       771       bne blank_loop
+                      772  blank_done:
+ EF54 [04] 81         773       rts
+                      774  ;
+                      775  ; Gets the ascii masks for the 7-seg display in each digit currently shown
+                      776  ; in the sliding window. Starts from lsd = display_ptr
+                      777  ;
+                      778  eight_digits:
+ EF55 [03] B6F0       779       lda display_ptr
+ EF57 [02] 87         780       psha                    ;1,sp = running nibble ptr
+ EF58 [03] 450080     781       ldhx #digit0            ;H:X points to target 7-seg display reg
+                      782  eight_loop:
+ EF5B [04] 9EE601     783       lda 1,sp                ;read current nibble ptr
+ EF5E [01] 44         784       lsra                    ;A = byte offset; Carry = nibble select (0 = low)
+ EF5F [03] 2506       785       bcs get_high_nibble
+                      786  get_low_nibble:
+ EF61 [04] AD19       787       bsr read_byte
+ EF63 [02] A40F       788       and #$0F                ;lower nibble
+ EF65 [03] 2005       789       bra store_digit
+                      790  get_high_nibble:
+ EF67 [04] AD13       791       bsr read_byte
+ EF69 [03] 62         792       nsa                     ;swap high and low nibble
+ EF6A [02] A40F       793       and #$0F                ;makes this mask work again
+                      794  store_digit:
+ EF6C [05] CDED0F     795       jsr ascii_7seg          ;convert BCD in A to segment mask in A
+ EF6F [02] F7         796       sta ,X                  ;store into corresponding digit reg
+ EF70 [02] AF01       797       aix #1                  ;display ptr inc
+ EF72 [05] 9E6C01     798       inc 1,sp                ;nibble ptr inc
+ EF75 [03] 650088     799       cphx #{digit7 + 1}      ;done all 8 digits?
+ EF78 [03] 25E1       800       blo eight_loop
+ EF7A [02] 86         801       pula
+ EF7B [04] 81         802       rts
+                      803  ;
+                      804  ; Reads the byte from (active_buf + A) without corrupting display ptr in H:X.
+                      805  ;
+                      806  read_byte:
+ EF7C [02] 89         807       pshx
+ EF7D [03] BEEF       808       ldx active_buf
+ EF7F [03] 2706       809       beq rb_in1
+ EF81 [02] ABBE       810       add #input2
+ EF83 [01] 97         811       tax
+ EF84 [02] F6         812       lda ,X
+ EF85 [02] 88         813       pulx
+ EF86 [04] 81         814       rts
+ EF87 [02] AB8D       815  rb_in1: add #input1
+ EF89 [01] 97         816       tax
+ EF8A [02] F6         817       lda ,X
+ EF8B [02] 88         818       pulx
+ EF8C [04] 81         819       rts
+                      820       

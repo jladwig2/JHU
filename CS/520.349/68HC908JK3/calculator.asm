@@ -1,19 +1,31 @@
+; Decimal Calculator
+; 520.349 Microprocessor Lab I
+; Jacob Ladwig
+; 11/03/26
+;
+; Computes a sum of two unsigned integers up to a maximum length of 
+; BYTE_LENGTH * 2 digits. LSD is always rightmost on the 7-segment display,
+; with keys 0-9 placing that respective digit as the new LSD, shifting all
+; other digits left once. Keys A and B shift the viewing window left and right,
+; respectively, provided there is anything to see in those directions. Key C
+; is backspace, key D is clear, key E is '+', and key F is '='. The calculator
+; supports chaining sums, with a + b = c + d = e + f = g (for example). 
+;
         base !10
         pagewidth 127
 ;
 ; Variables
 ;
-BYTE_LENGTH EQU 20
+BYTE_LENGTH EQU 49
 ;
-        org $90                 ;ioJK3.asm uses RAM from $80-$8F
+        org $8D                 ;ioJK3.asm uses RAM from $80-$8C
 ;
 input1:	rmb BYTE_LENGTH
 input2: rmb BYTE_LENGTH
-sum:	rmb BYTE_LENGTH
 active_buf:
-	rmb 1			;0 for in1, 1 for in2, 2 for sum
+		rmb 1					;0 for in1, 1 for in2, 2 for sum
 display_ptr:
-	rmb 1
+		rmb 1
 ;
         org $FFFE
         fdb start               ;Reset Vector
@@ -23,25 +35,31 @@ display_ptr:
 ; ioJK3.asm orgs its code to $EC00, the start of flash ROM
 ; Code here continues in memory at the end of the ioJK3.asm code
 ;
-start:  mov #%00010000,ptb      ;all low except for /Input_Strobe
-        mov #%00111110,ddrb     ;b1, b0, com inputs, others output
+start:  
+	mov #%00010000,ptb      	;all low except for /Input_Strobe
+    mov #%00111110,ddrb     	;b1, b0, com inputs, others output
                                 ;ptd is already in input mode from reset, no need to alter[
-        bset 0,config1          ;disable Computer Operating Properly watchdog timer
-        rsp                     ;initialize stack pointer to $00FF
-        clra
-        jsr digit               ;turn off current sink
+    bset 0,config1          	;disable Computer Operating Properly watchdog timer
+    rsp                     	;initialize stack pointer to $00FF
+    clra
+    jsr digit               	;turn off current sink
 
 	;clear all RAM blocks we will use
-	ldhx #$0090
-init:	clr ,X
+	ldhx #input1
+init:	
+	clr ,X
 	aix #1
 	cphx #{display_ptr + 1}
 	blo init
 	
-	jsr display		;init display state
+	jsr display		   	   	 	;init display state
+	lda #%00000000
+	jsr leds
+	clra
 	
 collect_input:
-	jsr new_key		;wait for input
+	;nop
+	jsr new_key					;wait for input
 	
 	;now we cover our branching cases
 	;these should be self-explanatory
@@ -63,11 +81,11 @@ collect_input:
 	cmp #$0E
 	beq key_plus
 	
-	bra key_equals		;last case, no check needed
+	jmp key_equals				;last case, no check needed
 	
 handle_digit:
 	;check if we are at max digit capacity
-	psha			;save raw digit
+	psha			 			;save raw digit
 	
 	;sum is completed, need to hit '+'
 	lda active_buf
@@ -79,19 +97,19 @@ handle_digit:
 	
 	;bounds check that we have not filled input buffer
 	lda {BYTE_LENGTH - 1},X
-	and #$F0		;check upper nibble 
+	and #$F0		   	   	    ;check upper nibble 
 	bne handle_digit_err
 	
 	pula
 	jsr shift_nibbles_left
 	
-	clr display_ptr		;window pinned to LSD if typing
+	clr display_ptr		  		;window pinned to LSD if typing
 	jsr display
 	bra collect_input
 	
 handle_digit_err:
 	pula
-	bra invalid_op
+	jmp invalid_op
 	
 key_slide_left:
 	;check capacity
@@ -134,17 +152,15 @@ key_backspace:
 	bra collect_input
 	
 key_clear:
-	;get display_ptr to lsd and active buffer to all zeros
-	bsr get_active_base
-	lda #BYTE_LENGTH
-	psha
-clear_loop:
+	;clear everything
+	ldhx #input1
+clr_loop:
 	clr ,X
 	aix #1
-	dec 1,sp
-	bne clear_loop
-	pula
+	cphx #{input2 + BYTE_LENGTH}
+	blo clr_loop
 	
+	clr active_buf
 	clr display_ptr
 	jsr display
 	jmp collect_input
@@ -152,22 +168,38 @@ clear_loop:
 key_plus:
 	;check not already on input2 or sum
 	lda active_buf
-	bne invalid_op
+	beq plus_from_in1
+	cmp #2
+	beq plus_chained
+	bra invalid_op
 	
+plus_from_in1:
 	mov #1,active_buf
+	clr display_ptr
+	jsr display
+	jmp collect_input
 	
+plus_chained:
+   ;clear input1 to accept next operand
+	ldhx #input1
+clr_in1_loop:
+   clr ,X
+	aix #1
+	cphx #{input1 + BYTE_LENGTH}
+	blo clr_in1_loop
+	
+	clr active_buf
 	clr display_ptr
 	jsr display
 	jmp collect_input
 	
 key_equals:
 	lda active_buf
-	cmp #1
-	bne invalid_op		;should be completing input2
+	cmp #2
+	beq invalid_op				;should be completing input2
 	
 	jsr add
 	mov #2,active_buf
-	
 	clr display_ptr
 	jsr display
 	jmp collect_input
@@ -182,13 +214,9 @@ invalid_op:
 get_active_base:
 	lda active_buf
 	beq in1
-	cmp #1
-	beq in2
-	ldhx #sum
+	ldhx #input2
 	rts
 in1:	ldhx #input1
-	rts
-in2:	ldhx #input2
 	rts
 ;
 ; Helper to check if the current buffer is empty. Scans using index register
@@ -199,17 +227,24 @@ check_empty:
 	pshh
 	bsr get_active_base
 	lda #BYTE_LENGTH
-	psha			;1,sp = loop counter
-	clra
+	psha			   			 ;1,sp = loop counter
 chk_loop:
-	ora ,X
+	lda ,X
+	bne chk_not_empty
 	aix #1
 	dec 1,sp
 	bne chk_loop
+
 	pula
 	pulh
 	pulx
-	tsta
+	clra
+	rts
+chk_not_empty:
+    pula
+	pulh
+	pulx
+	lda #1
 	rts
 ;
 ; Checks if non-zero digits exist above (display_ptr + 8).
@@ -226,7 +261,7 @@ check_msd:
 	psha			;save byte offset
 	txa
 	add 1,sp
-	tax			;H:X now points to buffer byte at start offset
+	tax				;H:X now points to buffer byte at start offset
 	pula			;A = byte offset
 	
 	;Remaining bytes to check = BYTE_LENGTH - byte offset
@@ -311,16 +346,19 @@ snr_loop:
 	lda ,X			;A = [old_high | old_low]
 	psha			;save old byte on stack
 	nsa
-	and #$F0
-	sta 3,sp		;old_low becomes incoming high nibble
+	and #$0F
+	ora 3,sp
+	sta ,X
+	
 	pula			;A = [old_high | old_low]
 	nsa			;A = [old_low | old_high]
-	and #$0F		;A = [0 | old_high]
-	ora 2,sp		;merge incoming top nibble
-	sta ,X
+	and #$F0		;A = [0 | old_high]
+	sta 2,sp		;merge incoming top nibble
+	
 	aix #-1			;step down toward byte 0
 	dec 1,sp
 	bne snr_loop
+	
 	pula
 	pula
 	rts
@@ -340,7 +378,7 @@ add_loop:
 	lda input1,X
 	adc input2,X		;add with carry
 	daa			;fix A so sum nibbles are correct
-	sta sum,X
+	sta input2,X
 	
 	aix #1
 	dec 1,sp
@@ -404,19 +442,12 @@ read_byte:
 	pshx
 	ldx active_buf
 	beq rb_in1
-	cpx #1
-	beq rb_in2
-	add #sum
+	add #input2
 	tax
 	lda ,X
 	pulx
 	rts
 rb_in1: add #input1
-	tax
-	lda ,X
-	pulx
-	rts
-rb_in2: add #input2
 	tax
 	lda ,X
 	pulx

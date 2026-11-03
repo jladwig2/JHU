@@ -1,0 +1,164 @@
+
+led_shift.asm          Assembled with CASM08Z  10/6/2026  12:43:12 PM  PAGE 1
+
+
+
+                        1  ;LED Shift Register Code
+                        2  ;520.349 Microprocessor Lab I
+                        3  ;Jacob Ladwig
+                        4  ;10/13/26
+                        5  ;
+                        6  ;Reads the 4x4 digital matrix keypad for 0 or 1 to 
+                           ;set the value to shift in,
+                        7  ;A or B to set the direction of the shift, and 
+                           ;finally F depression to signal
+                        8  ;a shift. Will not shift again until F is fully 
+                           ;released and depressed again. 
+                        9  ;Debounces with a ~20 ms delay on both edges 
+                           ;(released to depressed and depressed
+                       10  ;back to released). Displays the current state of 
+                           ;the shifted value on 8 LEDs.
+                       11  ;
+ 0000                  12          base !10
+ 0000                  13          pagewidth 127
+                       14  ;
+                       15  ;
+                       16  ; Variables 
+                       17  ;
+ 0090                  18          org $90                 ;ioJK3.asm uses RAM from $80-$8F
+                       19  ;
+                       20  pattern:
+ 0090                  21       rmb 1                                           ;current pattern on the LEDs
+ 0091                  22  flags:  rmb 1                                        ;flags for direction and value
+ 0092                  23  temp:        rmb 1                                   ;throwaway temp var
+                       24  ;
+                       25  ; Constants for flag bits
+                       26  ;
+ 0093                  27  FLAG_SHIFT_LEFT      equ 0
+ 0093                  28  FLAG_SHIFT_VAL       equ 1
+ 0093                  29  FLAG_SHIFT_SET       equ 2
+ 0093                  30  FLAG_INNER   equ 3
+                       31  ;
+ FFFE                  32          org $FFFE
+ FFFE      ED8E        33          fdb start               ;Reset Vector
+                       34  ;
+ 0000                  35          include "ioJK3.asm"     ;provides input/output subroutines
+                      401  ;
+
+
+led_shift.asm          Assembled with CASM08Z  10/6/2026  12:43:12 PM  PAGE 8
+
+
+
+                      402  ; ioJK3.asm orgs its code to $EC00, the start of flash ROM
+                      403  ; Code here continues in memory at the end of the ioJK3.asm code
+                      404  ;
+ ED8E [01] 4F         405  start:  clra
+ ED8F [05] CDEC29     406               jsr leds                                ;init to clear leds
+ ED92 [04] 101F       407               bset 0,config1          ;disable Computer Operating Properly watchdog timer
+ ED94 [01] 9C         408          rsp                     ;initialize stack pointer to $00FF
+ ED95 [01] 4F         409          clra
+ ED96 [05] CDEC37     410          jsr digit               ;turn off current sink
+ ED99 [03] 3F90       411               clr pattern                             ;clear vars
+ ED9B [03] 3F91       412               clr flags
+ ED9D [03] 3F92       413               clr temp
+                      414  ;
+                      415  ;
+                      416  wait_shift:
+                      417       ;must ensure delay ALWAYS happens after scanning
+                      418       ;delay first ensures we always delay after exiting inner loop
+ ED9F [05] CDEDCD     419       jsr delay
+ EDA2 [05] 049105     420       brset FLAG_SHIFT_SET,flags,shift
+ EDA5 [05] CDEDD8     421       jsr scan_matrix                         ;if shift flag 0 then scan, always sets
+ EDA8 [03] 20F5       422       bra wait_shift
+                      423  shift:
+                      424       ;perform the shift, don't loop this part
+ EDAA [05] 009109     425       brset FLAG_SHIFT_LEFT,flags,left
+ EDAD [04] 3490       426       lsr pattern
+ EDAF [05] 03910B     427       brclr FLAG_SHIFT_VAL,flags,display
+ EDB2 [04] 1E90       428       bset 7,pattern
+ EDB4 [03] 2007       429       bra display
+                      430  left:
+ EDB6 [04] 3890       431       lsl pattern
+ EDB8 [05] 039102     432       brclr FLAG_SHIFT_VAL,flags,display
+ EDBB [04] 1090       433       bset 0,pattern
+                      434  display:
+                      435       ;update leds here
+ EDBD [03] B690       436       lda pattern
+ EDBF [05] CDEC29     437       jsr leds
+                      438  inner:
+                      439       ;loop this part same as wait_shift
+ EDC2 [05] CDEDCD     440       jsr delay
+ EDC5 [05] 0591D7     441       brclr FLAG_SHIFT_SET,flags,wait_shift
+ EDC8 [05] CDEDD8     442       jsr scan_matrix
+ EDCB [03] 20F5       443       bra inner
+                      444  ;
+                      445  ;Delay about 20 ms
+                      446  ;At 6 Mhz we need to waste 120000 cycles
+                      447  ;This requires 16 bits to track cycle count, so we use H:X
+                      448  ;Takes no input and destroys H:X
+                      449  ;
+                      450  delay:
+ EDCD [03] 453A98     451       ldhx #15000             ;3 cycles (3 + 14999 * 8 is about 120000)
+                      452  delay_loop:
+ EDD0 [02] AFFF       453       aix #-1                 ;2 cycles
+ EDD2 [03] 650000     454       cphx #0                 ;3 cycles
+ EDD5 [03] 26F9       455       bne delay_loop          ;3 cycles when taken
+ EDD7 [04] 81         456       rts     
+                      457  ;
+                      458  ;Scan the digital matrix 
+                      459  ;Takes no input and destroys A, modifies flags
+
+
+led_shift.asm          Assembled with CASM08Z  10/6/2026  12:43:12 PM  PAGE 9
+
+
+
+                      460  ;
+                      461  scan_matrix:
+                      462       ;check 0 (col 0 row 0)
+ EDD8 [02] A601       463       lda #%00000001          ;col bit
+ EDDA [05] CDEC37     464       jsr digit               ;set latch
+ EDDD [05] CDEC3E     465       jsr digit_delay
+ EDE0 [05] CDEC4C     466       jsr input               ;get output
+ EDE3 [03] B792       467       sta temp
+ EDE5 [05] 099202     468       brclr 4,temp,check_1    ;check row bit %00010000 branch if 0
+ EDE8 [04] 1391       469       bclr FLAG_SHIFT_VAL,flags
+                      470  check_1:
+                      471       ;check 1 (col 1 row 0)
+ EDEA [02] A602       472       lda #%00000010
+ EDEC [05] CDEC37     473       jsr digit
+ EDEF [05] CDEC3E     474       jsr digit_delay
+ EDF2 [05] CDEC4C     475       jsr input
+ EDF5 [03] B792       476       sta temp
+ EDF7 [05] 099202     477       brclr 4,temp,check_A
+ EDFA [04] 1291       478       bset FLAG_SHIFT_VAL,flags
+                      479  check_A:
+                      480       ;check A (col 2 row 2)
+ EDFC [02] A604       481       lda #%00000100
+ EDFE [05] CDEC37     482       jsr digit
+ EE01 [05] CDEC3E     483       jsr digit_delay
+ EE04 [05] CDEC4C     484       jsr input
+ EE07 [03] B792       485       sta temp
+ EE09 [05] 0D9202     486       brclr 6,temp,check_col3
+ EE0C [04] 1091       487       bset FLAG_SHIFT_LEFT,flags 
+                      488  check_col3:
+                      489       ;check col3 for B and F (col 3 rows 2 and 3)
+ EE0E [02] A608       490       lda #%00001000
+ EE10 [05] CDEC37     491       jsr digit
+ EE13 [05] CDEC3E     492       jsr digit_delay
+ EE16 [05] CDEC4C     493       jsr input
+ EE19 [03] B792       494       sta temp
+ EE1B [05] 0D9202     495       brclr 6,temp,check_F
+ EE1E [04] 1191       496       bclr FLAG_SHIFT_LEFT,flags
+                      497  check_F:
+                      498       ;check F (already have row 6 bit in temp)
+ EE20 [05] 0F9204     499       brclr 7,temp,released
+ EE23 [04] 1491       500       bset FLAG_SHIFT_SET,flags
+ EE25 [03] 2002       501       bra return
+                      502  released:
+ EE27 [04] 1591       503       bclr FLAG_SHIFT_SET,flags
+                      504  return:
+ EE29 [01] 4F         505       clra
+ EE2A [05] CDEC37     506       jsr digit               ;unlatch
+ EE2D [04] 81         507       rts

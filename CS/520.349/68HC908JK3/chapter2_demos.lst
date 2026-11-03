@@ -1,0 +1,113 @@
+
+chapter2_demos.asm     Assembled with CASM08Z  10/6/2026  1:50:34 PM  PAGE 1
+
+
+
+ 0000                   1          base !10
+ 0000                   2          pagewidth 127
+                        3  ;
+                        4  ;Stuff to reuse
+                        5  ;
+ 0000                   6  PTB  EQU $0001
+ 0000                   7  PTD EQU $0003
+ 0000                   8  DDRB EQU $0005
+ 0000                   9  DDRD EQU $0007
+                       10  ;
+ FFFE                  11               org $FFFE
+ FFFE      EC4F        12          	fdb mainC               ;Reset Vector
+ EC00                  13               org $EC00               ;Flash
+                       14  ;
+                       15  ;Turn on some LEDs
+                       16  ;
+ EC00 [04] 6EFC07      17  mainA:       mov #%11111100,DDRD             ;bits 7-2 outputs for PTD
+ EC03 [04] 6EC205      18               mov #%11000010,DDRB             ;bits 1-0 and output_strobe
+                       19       
+                       20               ;now do the LED pattern (just alternate)
+ EC06 [04] 6EA803      21               mov #%10101000,PTD              ;upper 6 bits alternate
+ EC09 [04] 6E8001      22               mov #%10000000,PTB              ;lower 2 bits alternate (but bits 7 and 6 here)
+                       23       
+                       24               ;output strobe (just pulse on off once)
+ EC0C [04] 1201        25               bset 1,PTB
+ EC0E [04] 1301        26               bclr 1,PTB
+ EC10 [03] 20EE        27               bra mainA
+                       28  ;
+                       29  ;Control 6 LEDs with column 1 of the keypad and the upper two switches.
+                       30  ;
+ EC12 [04] 6EFC07      31  mainB:       mov #%11111100,DDRD             ;drive bus and scan_sink latch
+ EC15 [04] 6ED605      32               mov #%11010110,DDRB
+                       33                
+ EC18 [03] 3F03        34               clr PTD                         ;b7 through b2 = 0
+ EC1A [04] 1F01        35          	bclr 7,PTB                      ;b1 = 0
+ EC1C [04] 1C01        36          	bset 6,PTB                      ;latch col1
+                       37  
+ EC1E [04] 1401        38               bset 2,PTB                      ;Scan_Sink to 1
+ EC20 [04] 1501        39          	bclr 2,PTB              	;and now 0
+                       40       
+ EC22 [04] 1805        41               bset 4,DDRB                     ;make /Input_Strobe an output pin
+ EC24 [04] 1205        42          	bset 1,DDRB                     ;make Output_Strobe an output pin
+                       43       
+ EC26 [04] 6EFC07      44  loopB:       mov #%11111100,DDRD         	;setup to latch col1 for input
+ EC29 [04] 6ED605      45               mov #%11010110,DDRB
+                       46       
+ EC2C [03] 3F03        47               clr PTD
+                       48       
+ EC2E [04] 1F01        49               bclr 7,PTB  
+ EC30 [04] 1C01        50          	bset 6,PTB
+                       51       
+ EC32 [04] 1401        52               bset 2,PTB   
+ EC34 [04] 1501        53          	bclr 2,PTB
+                       54       
+ EC36 [03] 3F07        55               clr DDRD                     	;start of actual ops (after setup)
+                       56  
+ EC38 [04] 1901        57               bclr 4,PTB
+ EC3A [04] 1301        58               bclr 1,PTB
+
+
+chapter2_demos.asm     Assembled with CASM08Z  10/6/2026  1:50:34 PM  PAGE 2
+
+
+
+                       59       
+ EC3C [03] B603        60               lda PTD
+                       61       
+ EC3E [04] 1801        62               bset 4,PTB
+ EC40 [04] 1301        63               bclr 1,PTB
+                       64       
+ EC42 [04] 6EFC07      65               mov #%11111100,DDRD     	;PTD bits 7-2 are now output drivers
+                       66       
+ EC45 [03] B703        67               sta PTD
+                       68       
+ EC47 [04] 1201        69               bset 1,PTB
+                       70       
+ EC49 [04] 1301        71               bclr 1,PTB                     	;closes latch, freezing LED states
+ EC4B [04] 1801        72          	bset 4,PTB   
+                       73       
+ EC4D [03] 20D7        74               bra loopB
+                       75  ;
+                       76  ;Sound a tone
+                       77  ;
+ EC4F [04] 101F        78  mainC:  bset 0,$001F
+ EC51 [04] 6E0805      79               mov #%00001000,DDRB     	;make PTB3 an output for tone bit
+ EC54 [03] 3F01        80               clr PTB                         ;make sure PTB clear
+ EC56 [04] 1601        81  tone:        bset 3,PTB                      ;produce tone
+ EC58 [05] CDEC62      82               jsr delay_tone
+ EC5B [04] 1701        83               bclr 3,PTB
+ EC5D [05] CDEC62      84               jsr delay_tone
+ EC60 [03] 20F4        85               bra tone
+                       86  delay_tone:                                  ;3000 cycles (1/2 of 6000 total for 1 kHz tone)
+ EC62 [02] A6FA        87               lda #$FA                        ;250*15 cycles per iteration
+                       88  tone_loop:                                           
+ EC64 [01] 4A          89               deca                            ;1 cycle
+ EC65 [01] 9D          90               nop
+ EC66 [01] 9D          91               nop
+ EC67 [01] 9D          92               nop
+ EC68 [01] 9D          93               nop
+ EC69 [01] 9D          94               nop
+ EC6A [01] 9D          95               nop
+ EC6B [01] 9D          96               nop
+ EC6C [01] 9D          97               nop
+ EC6D [01] 9D          98               nop
+ EC6E [03] 2702        99               beq return                      ;3 cycles
+ EC70 [03] 20F2       100               bra tone_loop                   ;3 cycles
+ EC72 [04] 81         101  return: rts
+                      102       

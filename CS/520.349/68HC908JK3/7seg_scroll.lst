@@ -1,0 +1,84 @@
+
+7seg_scroll.asm        Assembled with CASM08Z  10/11/2026  2:11:58 AM  PAGE 1
+
+
+
+                        1  ;7 Segment LED Display Scroller
+                        2  ;520.349 Microprocessor Lab I
+                        3  ;Jacob Ladwig
+                        4  ;10/13/26
+                        5  ;
+                        6  ;Scrolls the 7-segment display, putting each new 
+                           ;key entered in the rightmost
+                        7  ;display. Waits for input (and full depress-release)
+                           ;before accepting a new
+                        8  ;key entry.
+                        9  ;
+ 0000                  10          base !10
+ 0000                  11          pagewidth 127
+                       12  
+                       13  ;
+                       14  ; Put your variables here
+                       15  ;
+ 0090                  16          org $90                 ;ioJK3.asm uses RAM from $80-$8F
+                       17  
+                       18  ; We don't need anything other than digit0-7 in ioJK3
+                       19  
+ FFFE                  20          org $FFFE
+ FFFE      ED8E        21          fdb start               ;Reset Vector
+                       22  
+ 0000                  23          include "ioJK3.asm"     ;provides input/output subroutines
+                      389  ;
+                      390  ; ioJK3.asm orgs its code to $EC00, the start of flash ROM
+                      391  ; Code here continues in memory at the end of the ioJK3.asm code
+                      392  ;
+                      393  
+ ED8E [04] 6E1001     394  start:  mov #%00010000,ptb      ;all low except for /Input_Strobe
+ ED91 [04] 6E3E05     395          mov #%00111110,ddrb     ;b1, b0, com inputs, others output
+                      396                                  ;ptd is already in input mode from reset, no need to alter
+ ED94 [04] 101F       397          bset 0,config1          ;disable Computer Operating Properly watchdog timer
+ ED96 [01] 9C         398          rsp                     ;initialize stack pointer to $00FF
+ ED97 [01] 4F         399          clra
+ ED98 [05] CDEC37     400          jsr digit               ;turn off current sink
+                      401  
+                      402  ;
+                      403  ;Put your code here
+                      404  ;
+
+
+7seg_scroll.asm        Assembled with CASM08Z  10/11/2026  2:11:58 AM  PAGE 8
+
+
+
+ ED9B [03] 3F80       405       clr digit0              ;clear the display
+ ED9D [03] 3F81       406       clr digit1
+ ED9F [03] 3F82       407       clr digit2
+ EDA1 [03] 3F83       408       clr digit3
+ EDA3 [03] 3F84       409       clr digit4
+ EDA5 [03] 3F85       410       clr digit5
+ EDA7 [03] 3F86       411       clr digit6
+ EDA9 [03] 3F87       412       clr digit7
+                      413       
+                      414  scroll_loop:
+ EDAB [05] CDED67     415       jsr new_key
+ EDAE [05] CDED0F     416       jsr ascii_7seg          
+ EDB1 [02] 87         417       psha                    ;save A contents
+ EDB2 [02] A614       418       lda #20                 
+ EDB4 [05] CDED76     419       jsr tone                ;25 ms 800 Hz tone
+ EDB7 [02] 86         420       pula
+ EDB8 [05] CDEDBD     421       jsr scroll_left
+ EDBB [03] 20EE       422       bra scroll_loop
+                      423  ;
+                      424  ; Scroll the 7 segment display to the left and enter the accumulator character
+                      425  ; code into digit0.
+                      426  ;
+                      427  scroll_left:
+ EDBD [05] 4E8687     428       mov digit6,digit7
+ EDC0 [05] 4E8586     429       mov digit5,digit6
+ EDC3 [05] 4E8485     430       mov digit4,digit5
+ EDC6 [05] 4E8384     431       mov digit3,digit4
+ EDC9 [05] 4E8283     432       mov digit2,digit3
+ EDCC [05] 4E8182     433       mov digit1,digit2
+ EDCF [05] 4E8081     434       mov digit0,digit1
+ EDD2 [03] B780       435       sta digit0              ;new character to display
+ EDD4 [04] 81         436       rts

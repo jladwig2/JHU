@@ -1,0 +1,104 @@
+
+data_list.asm          Assembled with CASM08Z  9/15/2026  11:54:29 AM  PAGE 1
+
+
+
+                        1  ;Data List Code
+                        2  ;520.349 Microprocessor Lab I
+                        3  ;Jacob Ladwig
+                        4  ;09/22/26
+                        5  ;
+                        6  ;Scans a list of bytes starting at $0090 until it 
+                                 reads $FF. Writes the number of bytes found to
+                        7  ;$0080, the minimum value found to $0081, the 
+                             maximum value found to $0082, the 16-bit sum of 
+                                                                            the
+                        8  ;data values to $0083 (high) and $0084 (low), and 
+                              the mean rounded to the nearest integer to $0085.
+                        9  ;
+ 0000                  10       BASE !10
+ 0000                  11       PAGEWIDTH 127
+ 0080                  12       ORG $80         ;Start of RAM
+                       13  ;
+                       14  ;Variable Assignment -
+                       15  ;
+ 0080                  16  COUNT:  RMB 1
+ 0081                  17  MIN:    RMB 1
+ 0082                  18  MAX:    RMB 1
+ 0083                  19  SUM:    RMB 2
+ 0085                  20  MEAN:   RMB 1
+ 0086                  21  TEMP:   RMB 2        ;Second byte is not for anything, this is used to get
+							just the contents of H
+                       22  ;
+ 0090                  23       ORG $90
+ 0090                  24  SCAN:   RMB $70      ;$FF - $90 + $01 = !112 = $70 addresses inclusive
+                       25  ;
+ FFFE                  26       ORG $FFFE       ;Reset Vector
+ FFFE      EC00        27       FDB START
+                       28  ;
+ EC00                  29       ORG $EC00       ;Start of flash ROM
+                       30  ;
+                       31  START:
+ EC00 [02] AE80        32       LDX #COUNT      ;Start of our variables to clear
+ EC02 [01] 8C          33       CLRH            ;All of our memory will work in X, set H to 0
+                       34  CLEAR:
+ EC03 [02] 7F          35       CLR ,X          ;Clear byte index reg points to
+ EC04 [02] AF01        36       AIX #1          ;Move index reg to the next byte
+ EC06 [02] A390        37       CPX #SCAN       ;Stop if we reach scanner range (MAIN starts at SCAN)
+ EC08 [03] 26F9        38       BNE CLEAR       ;Otherwise continue
+ EC0A [02] A6FF        39       LDA #$FF        ;Clear loop done, need min to be #FF to work correctly
+ EC0C [03] B781        40       STA MIN
+ EC0E [02] F6          41  MAIN:   LDA ,X       ;Move value into A for comparison
+ EC0F [02] A1FF        42       CMP #$FF
+ EC11 [03] 271E        43       BEQ READ_DONE   ;If we get $FF, stop reading immediately
+ EC13 [04] 3C80        44       INC COUNT       ;Otherwise, increment count
+ EC15 [03] B181        45       CMP MIN
+ EC17 [03] 2506        46       BLO UPDATE_MIN  ;If (unsigned) smaller than current min, update min
+                       47  CHECK_MAX:
+ EC19 [03] B182        48       CMP MAX
+ EC1B [03] 2206        49       BHI UPDATE_MAX
+ EC1D [03] 2006        50       BRA UPDATE_SUM  ;If we don't need to update max, go to sum
+                       51  UPDATE_MIN:
+ EC1F [03] B781        52       STA MIN
+ EC21 [03] 20F6        53       BRA CHECK_MAX   ;Always check if we need to update max as well
+
+
+data_list.asm          Assembled with CASM08Z  9/15/2026  11:54:29 AM  PAGE 2
+
+
+
+                       54                       ;Note this only realy applies for first value
+                       55  UPDATE_MAX:
+ EC23 [03] B782        56       STA MAX         ;Update max and continue to update sum
+                       57  UPDATE_SUM:
+ EC25 [03] BB84        58       ADD SUM+1       ;Add to lower byte of SUM
+ EC27 [03] B784        59       STA SUM+1
+ EC29 [03] 2402        60       BCC NEW_VALUE   ;If no carry we are done with this value
+ EC2B [04] 3C83        61       INC SUM         ;If carry, increment the upper byte of SUM
+                       62  NEW_VALUE:
+ EC2D [02] AF01        63       AIX #1          ;Move to next byte
+ EC2F [03] 20DD        64       BRA MAIN
+                       65  READ_DONE:
+ EC31 [03] B680        66       LDA COUNT       ;Read count into A
+ EC33 [03] 2604        67       BNE CALC_MEAN   ;If count is zero, do nothing
+ EC35 [03] 3F81        68       CLR MIN         ;If count is zero, MIN is $FF so we need to clear it
+ EC37 [03] 201A        69       BRA END
+                       70  CALC_MEAN:
+ EC39 [04] 5583        71       LDHX SUM        ;If not, compute mean (high byte)
+ EC3B [03] B684        72       LDA SUM+1       ;Low byte
+ EC3D [03] BE80        73       LDX COUNT       ;Count
+ EC3F [07] 52          74       DIV             ;Now A is quotient and H is remainder
+ EC40 [04] 3586        75       STHX TEMP       ;Put remainder into TEMP (X in trash after TEMP)
+ EC42 [04] 3886        76       ASL TEMP        ;Double remainder
+ EC44 [03] 250A        77       BCS ROUND_UP
+ EC46 [03] BE86        78       LDX TEMP        ;If we didn't branch, check if TEMP GEQ COUNT
+ EC48 [03] B380        79       CPX COUNT
+ EC4A [03] 2404        80       BHS ROUND_UP
+ EC4C [03] B785        81       STA MEAN        ;If we didn't branch by now, round down (do nothing)
+ EC4E [03] 2003        82       BRA END
+                       83  ROUND_UP:            ;Here we assume quotient to round is in A
+ EC50 [01] 4C          84       INCA            ;Round up
+ EC51 [03] B785        85       STA MEAN        ;Save final result
+ EC53 [01] 8E          86  END: STOP            ;This exists because I don't like writing STOP more
+                       87                       ;than once
+                       88   
