@@ -32,7 +32,7 @@ start:	anl pca0md,#10111111b		;disable watchdog timer
 ;
 ; Put your code here
 ;
-sample:	mov a,#00000010b	;activate "159D" keypad column
+sample:	mov a,#00001000b	;activate "27BF" keypad column
 	call digit
 	mov r0,#led_data	;point to led_data in RAM
 	mov @r0,#0		;register indirect addressing
@@ -43,23 +43,57 @@ delay1:	mov r5,#0
 delay2:	djnz r5,delay2
 	djnz r6,delay1
 	djnz r7,delay0
-	call input		;read switches/keypad
+	call input				;read switches/keypad
 	jb acc.0,right		;switch 0 = 1, shift right
 ;
 ;here to shift left
 ;
-	rlc a			;get bit 7 = "D" (for Data) to Carry
-	mov a,@r0		;led_data to A
-	rlc a			;shift left with Data to bit 0
+	rlc a					;get bit 7 = "D" (for Data) to Carry
+	mov a,@r0			;led_data to A
+	rlc a					;shift left with Data to bit 0
 	jmp finish		;write it
 ;
 ;here to shift right
 ;
-right:	rlc a			;get bit 7 = "D" (for Data) to Carry
-	mov a,@r0		;led_data to A
-	rrc a			;shift right with Data to bit 0
+right:	rlc a				;get bit 7 = "D" (for Data) to Carry
+	mov a,@r0					;led_data to A
+	rrc a							;shift right with Data to bit 0
 finish:	mov @r0,a		;store it to led_data
+	push acc
+  mov a,#15d
+	call tone
+	pop acc
 	call leds		;display it
 	jmp loop		;start over
+
+;Sound a 800 Hz tone for A cycles.
+;Requires audio jumper set to b2, not b3.
+;
+;Destorys A
+;
+tone:		setb p0.2								;set audio bit to drive amp
+				call tone_delay
+				clr p0.2								;clr audio bit to stop driving
+				call tone_delay					;make waveform
+				djnz acc,tone
+				ret											;back to top if not done, otherwise ret
+tone_delay:		;target is 1902 cycles
+				push 06h												;[2] r6 is inner loop counter
+				push 07h												;[2] r7 outer loop counter
+				mov r7,#29d											;[2]
+tone_outer_loop:
+				mov r6,#19d											;[2]
+tone_inner_loop:
+				djnz r6,tone_inner_loop					;[3]
+				nop
+				nop
+				nop															;pad 29 * num nop additional cycles 
+				nop
+				nop
+				nop
+				djnz r7,tone_outer_loop					;[3]
+				pop 07h
+				pop 06h
+				ret
 
 	end

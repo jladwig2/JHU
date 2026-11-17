@@ -1,0 +1,180 @@
+A51 MACRO ASSEMBLER  IO51                                                                 11/03/2026 13:02:22 PAGE     1
+
+
+MACRO ASSEMBLER A51 V7.04a
+NO OBJECT MODULE REQUESTED
+ASSEMBLER INVOKED BY: C:\SiLabs\MCU\IDEfiles\C51\BIN\a51.exe io51.asm XR GEN DB EP NOMOD51
+
+LOC  OBJ            LINE     SOURCE
+
+*** _____________________________________^
+*** ERROR #A45 IN 38 (io51.asm, LINE 38): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 39 (io51.asm, LINE 39): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A17 IN 40 (io51.asm, LINE 40): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _____________________________________^
+*** ERROR #A17 IN 42 (io51.asm, LINE 42): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _____________________________________^
+*** ERROR #A45 IN 44 (io51.asm, LINE 44): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 51 (io51.asm, LINE 51): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 52 (io51.asm, LINE 52): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A17 IN 53 (io51.asm, LINE 53): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _____________________________________^
+*** ERROR #A17 IN 55 (io51.asm, LINE 55): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _____________________________________^
+*** ERROR #A45 IN 57 (io51.asm, LINE 57): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 64 (io51.asm, LINE 64): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 65 (io51.asm, LINE 65): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A17 IN 66 (io51.asm, LINE 66): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _____________________________________^
+*** ERROR #A17 IN 68 (io51.asm, LINE 68): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _____________________________________^
+*** ERROR #A45 IN 70 (io51.asm, LINE 70): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 77 (io51.asm, LINE 77): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 78 (io51.asm, LINE 78): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A17 IN 79 (io51.asm, LINE 79): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _______________________________________^
+*** ERROR #A45 IN 81 (io51.asm, LINE 81): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A17 IN 82 (io51.asm, LINE 82): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** ______________________________________^
+*** ERROR #A45 IN 98 (io51.asm, LINE 98): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 140 (io51.asm, LINE 140): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A45 IN 151 (io51.asm, LINE 151): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A45 IN 156 (io51.asm, LINE 156): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 157 (io51.asm, LINE 157): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A45 IN 166 (io51.asm, LINE 166): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A45 IN 169 (io51.asm, LINE 169): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 170 (io51.asm, LINE 170): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A45 IN 241 (io51.asm, LINE 241): UNDEFINED SYMBOL (PASS-2)
+A51 MACRO ASSEMBLER  IO51                                                                 11/03/2026 13:02:22 PAGE     2
+
+*** ______________________________________^
+*** ERROR #A45 IN 242 (io51.asm, LINE 242): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A17 IN 248 (io51.asm, LINE 248): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _____________________________________^
+*** ERROR #A45 IN 256 (io51.asm, LINE 256): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 257 (io51.asm, LINE 257): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A45 IN 290 (io51.asm, LINE 290): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 299 (io51.asm, LINE 299): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A45 IN 303 (io51.asm, LINE 303): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________^
+*** ERROR #A45 IN 305 (io51.asm, LINE 305): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________^
+*** ERROR #A17 IN 320 (io51.asm, LINE 320): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** ____________________________________^
+*** ERROR #A17 IN 324 (io51.asm, LINE 324): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** ______________________________________^
+*** ERROR #A17 IN 332 (io51.asm, LINE 332): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+*** _____________________________________________________________^
+*** ERROR #A17 IN 334 (io51.asm, LINE 334): INVALID BYTE BASE IN BIT ADDRESS EXPRESSION
+0164                 336                                     djnz a,tone
+*** ______________________________________________________________^
+*** ERROR #A40 IN 336 (io51.asm, LINE 336): INVALID REGISTER
+*** ______________________________________________________________^
+*** ERROR #A45 IN 339 (io51.asm, LINE 339): UNDEFINED SYMBOL (PASS-2)
+*** ______________________________________________________________^
+*** ERROR #A45 IN 342 (io51.asm, LINE 342): UNDEFINED SYMBOL (PASS-2)
+*** _____________________________________________________________^
+*** ERROR #A45 IN 345 (io51.asm, LINE 345): UNDEFINED SYMBOL (PASS-2)
+0171                 346                                     djnz a,tone_delay_loop_outer
+*** ______________________________________________________________^
+*** ERROR #A40 IN 346 (io51.asm, LINE 346): INVALID REGISTER
+*** _____________________________________________________________^
+*** ERROR #A45 IN 347 (io51.asm, LINE 347): UNDEFINED SYMBOL (PASS-2)
+0178                 354                                     djnz a,tone_delay_loop_inner                            ;2 cycles (6 total)
+*** ______________________________________________________________^
+*** ERROR #A40 IN 354 (io51.asm, LINE 354): INVALID REGISTER
+                     357             $list 
+*** WARNING #A41 IN 357 (io51.asm, LINE 357): MISSING 'END' STATEMENT
+A51 MACRO ASSEMBLER  IO51                                                                 11/03/2026 13:02:22 PAGE     3
+
+XREF SYMBOL TABLE LISTING
+---- ------ ----- -------
+
+
+N A M E                T Y P E  V A L U E   ATTRIBUTES / REFERENCES
+
+ACC . . . . . . . . .    ----   -----          98 140 151 156 157 166 169 170 248 290 299 303 305 320 324 339 342 345
+                                              347
+ASCII_7SEG. . . . . .  C ADDR   00F8H   A      240#
+ASCII_7SEG1 . . . . .  C ADDR   0106H   A      248 251#
+ASCII_7SEG_EXIT . . .  C ADDR   010CH   A      250 255#
+ASCII_7SEG_NEXT . . .  C ADDR   0111H   A      252 259#
+ASCII_7SEG_SEARCH . .  C ADDR   0101H   A      245# 262
+ASCII_TABLE . . . . .  C ADDR   008FH   A      185# 244
+BUS_DELAY . . . . . .  C ADDR   0085H   A      41 43 54 56 67 69 80 83 165#
+BUS_DELAY_1 . . . . .  C ADDR   0089H   A      168# 169
+DIGIT . . . . . . . .  C ADDR   001AH   A      64# 105 133
+DIGIT0. . . . . . . .  D ADDR   0020H   A      11# 100
+DIGIT1. . . . . . . .  D ADDR   0021H   A      12#
+DIGIT2. . . . . . . .  D ADDR   0022H   A      13#
+DIGIT3. . . . . . . .  D ADDR   0023H   A      14#
+DIGIT4. . . . . . . .  D ADDR   0024H   A      15#
+DIGIT5. . . . . . . .  D ADDR   0025H   A      16#
+DIGIT6. . . . . . . .  D ADDR   0026H   A      17#
+DIGIT7. . . . . . . .  D ADDR   0027H   A      18#
+DIGIT_DELAY . . . . .  C ADDR   0075H   A      106 149#
+DIGIT_DELAY_LOOP. . .  C ADDR   007CH   A      154# 155 156
+DPH . . . . . . . . .    ----   -----          242 256
+DPL . . . . . . . . .    ----   -----          241 257
+INPUT . . . . . . . .  C ADDR   0027H   A      77# 110
+IO_SCAN_DIGIT . . . .  D ADDR   002AH   A      21# 99 104 108 112 116 122 126 136 138
+IO_TEMP_A . . . . . .  D ADDR   002BH   A      22# 243 252 282 287 291 293 297 306 310
+IO_TEMP_B . . . . . .  D ADDR   002CH   A      23# 281 294 295
+KBD0. . . . . . . . .  D ADDR   0028H   A      19# 114 119 274 283
+KBD1. . . . . . . . .  D ADDR   0029H   A      20# 124 129 275 304
+KEYBOARD. . . . . . .  C ADDR   0115H   A      273# 319 323
+KEYBOARD2 . . . . . .  C ADDR   0125H   A      284# 300
+KEYBOARD3 . . . . . .  C ADDR   012BH   A      286 289#
+KEYBOARD4 . . . . . .  C ADDR   013DH   A      298# 307 309 311
+KEYBOARD5 . . . . . .  C ADDR   0141H   A      296 301#
+KEYBOARD6 . . . . . .  C ADDR   014FH   A      302 308#
+KEYBOARD_DEPRESSION .  C ADDR   011DH   A      276 280#
+KEYBOARD_NOTHING. . .  C ADDR   011BH   A      277#
+LEDS. . . . . . . . .  C ADDR   0000H   A      38#
+NEW_KEY . . . . . . .  C ADDR   0157H   A      318# 320
+NEW_KEY1. . . . . . .  C ADDR   015BH   A      321# 324
+P0. . . . . . . . . .    ----   -----          40 42 53 55 66 68 79 82
+P1. . . . . . . . . .    ----   -----          39 52 65 78 81 332 334
+P1MDOUT . . . . . . .    ----   -----          38 44 51 57 64 70 77
+SCAN. . . . . . . . .  C ADDR   0034H   A      97# 318 322
+SCAN_LOOP . . . . . .  C ADDR   003CH   A      101# 139
+SCAN_LOOP1. . . . . .  C ADDR   0054H   A      112 115#
+SCAN_LOOP2. . . . . .  C ADDR   005AH   A      116 121#
+SCAN_LOOP3. . . . . .  C ADDR   005FH   A      122 125#
+SCAN_NEXT . . . . . .  C ADDR   0065H   A      109 126 131#
+SEG . . . . . . . . .  C ADDR   000DH   A      51# 103
+TONE. . . . . . . . .  C ADDR   0160H   A      332# 336
+TONE_DELAY. . . . . .  C ADDR   0165H   A      333 335 338#
+TONE_DELAY_LOOP_INNER  C ADDR   0174H   A      344 349# 354
+TONE_DELAY_LOOP_OUTER  C ADDR   0169H   A      341# 346
+
+
+REGISTER BANK(S) USED: 0 
+
+
+ASSEMBLY COMPLETE.  1 WARNING(S), 48 ERROR(S)
