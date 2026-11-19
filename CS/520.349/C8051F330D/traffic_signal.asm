@@ -29,8 +29,13 @@ stack:	ds 32				;ample room, works up
 	$include (io51.asm)	;this include file brings in I/O subroutines
 
 start:
-  ;init state
-	mov DPTR, #Gr
+  anl pca0md,#10111111b		;disable watchdog timer
+	mov xbr1,#01000000b		  ;enable i/o pins through crossbar
+	mov p0,#00111110b		    ;disable Scan_Source, Scan_Sink,
+					                ; /Input_Strobe, Output_Strobe
+	mov p0mdout,#11001111b  ;these bits push/pull
+	mov sp,#stack-1			    ;initialize SP (it increments)
+	mov DPTR, #Gr           ;init state
 
 main:
   ;read and display pattern
