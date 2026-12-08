@@ -1,0 +1,122 @@
+Zilog eZ8 Encore! Macro Assembler Version 2.60 (24082004)                                        08-Dec-26     16:55:22     page:   1
+
+
+PC     Object              F  Line    Source F:\uP-Lab\520-349\Labs\CS\520.349\Z8F0421\led_motion.asm
+                           A     1    ; LED Motion Program
+                           A     2    ; 520.349 Microprocessor Lab I
+                           A     3    ; Jacob Ladwig
+                           A     4    ; 12/15/26
+                           A     5    ;
+                           A     6    ; Shift active LED left to right, looping back to start.
+                           A     7    ; When it loops, sound a short tone.
+                           A     8    ;
+     00000FD0              A     9        PortA_addr:     equ 0fd0h
+     00000FD1              A    10        PortA_control:  equ 0fd1h
+     00000FD2              A    11        PortA_in:       equ 0fd2h
+     00000FD3              A    12        PortA_out:      equ 0fd3h
+     00000FD4              A    13        PortB_addr:     equ 0fd4h
+     00000FD5              A    14        PortB_control:  equ 0fd5h
+     00000FD6              A    15        PortB_in:       equ 0fd6h
+     00000FD7              A    16        PortB_out:      equ 0fd7h
+     00000FD8              A    17        PortC_addr:     equ 0fd8h
+     00000FD9              A    18        PortC_control:  equ 0fd9h
+     00000FDA              A    19        PortC_in:       equ 0fdah
+     00000FDB              A    20        PortC_out:      equ 0fdbh
+                           A    21    
+                           A    22        segment code        ;flash ROM from 0000-0FFFh
+                           A    23        org 0
+0000 FFFF                  A    24        dw 0ffffh           ;options bytes at 0000/0001
+0002 0004                  A    25        dw start            ;reset vector at 0002/0003
+                           A    26    
+0004                       A    27    start:  
+0004 0100                  A    28        srp #00h            ;Register Pointer at bottom of RAM
+0006 E9040FFE              A    29        ldx sph,#4
+000A E9000FFF              A    30        ldx spl,#0          ;set SP to 400h, RAM is from 000-3FF
+                           A    31        
+                           A    32        ;portA config for LEDs
+000E E9000FD3              A    33        ldx PortA_out,#00000000b        ;pre-load LEDs off
+0012 E9010FD0              A    34        ldx PortA_addr,#1               ;select data direction sub-reg
+0016 E9000FD1              A    35        ldx PortA_control,#00000000b    ;DDSR, make it all output
+001A E9000FD0              A    36        ldx PortA_addr,#0               ;done working on PortA config
+                           A    37        
+                           A    38        ;portB config for Audio (we only need PB0)
+001E E9000FD7              A    39        ldx PortB_out,#00000000b        ;pre-load PB0 off
+0022 E9010FD4              A    40        ldx PortB_addr,#1               ;select data direction sub-register
+0026 E9FE0FD5              A    41        ldx PortB_control,#11111110b    ;make DDSR PB0 output
+002A E9000FD4              A    42        ldx PortB_addr,#0               ;done working on PortB config
+                           A    43        
+                           A    44    ;
+                           A    45    ; Rotate with delay
+                           A    46    ;
+002E                       A    47    begin:
+002E CF                    A    48        rcf                 ;need C = 0 so only one 1 is in rotation
+                           A    49                            ;(don't really need this since C=0 at power on)
+002F 0C80                  A    50        ld r0,#10000000b    ;Leftmost LED on
+0031                       A    51    shift_loop:
+0031 940FD3                A    52        ldx PortA_out,r0    ;update LEDs
+                           A    53        
+                           A    54        ;Now delay before next update
+0034                       A    55    shift_delay:
+0034 70E1                  A    56        push r1
+0036 70E2                  A    57        push r2
+0038 70E3                  A    58        push r3
+003A 3C16                  A    59        ld r3,#22d
+003C                       A    60    delay0: 
+003C 2C00                  A    61        ld r2,#0
+003E                       A    62    delay1:
+003E 1C00                  A    63        ld r1,#0
+0040                       A    64    delay2: 
+0040 1A FE                 A    65        djnz r1,delay2
+0042 2A FA                 A    66        djnz r2,delay1
+0044 3A F6                 A    67        djnz r3,delay0
+0046 50E3                  A    68        pop r3
+0048 50E2                  A    69        pop r2
+004A 50E1                  A    70        pop r1
+                           A    71    
+004C C0E0                  A    72        rrc r0                  ;new pattern in r0
+                           A    73        
+                           A    74        ;Now, if C is set, sound the tone and RRC again
+004E FD 005D               A    75        jp NC,next
+0051                       A    76    sound:
+0051 C0E0                  A    77        rrc r0
+0053 70E0                  A    78        push r0
+0055 0C32                  A    79        ld r0,#50
+0057 D6 0060               A    80        call tone
+005A CF                    A    81        rcf
+005B 50E0                  A    82        pop r0
+005D                       A    83    next:
+005D 8D 0031               A    84        jp shift_loop
+                           A    85        
+                           A    86    ;
+                           A    87    ; Sound a 800 Hz tone for r0 cycles.
+                           A    88    ; Requires PB0 wired from J9 pin 2 to the audio amp input (J17 pin 9).
+                           A    89    ;
+                           A    90    ; Destroys r0
+                           A    91    ;
+0060                       A    92    tone:
+0060 49010FD7              A    93        orx PortB_out,#00000001b    ;sound tone
+0064 D6 0071               A    94        call tone_delay
+0067 59FE0FD7              A    95        andx PortB_out,#11111110b   ;tone off
+006B D6 0071               A    96        call tone_delay
+006E 0A F0                 A    97        djnz r0,tone
+0070 AF                    A    98        ret
+0071                       A    99    tone_delay:
+0071 70E1                  A   100        push r1                 ;inner loop counter
+0073 70E2                  A   101        push r2                 ;outer loop counter
+0075 2C38                  A   102        ld r2,#56d
+0077                       A   103    tone_outer:
+0077 1C41                  A   104        ld r1,#65d
+0079                       A   105    tone_inner:
+0079 1A FE                 A   106        djnz r1,tone_inner      ;[3] or [2] on exit
+007B 0F                    A   107        nop                     ;[1] per, 6 total
+007C 0F                    A   108        nop
+007D 0F                    A   109        nop
+007E 0F                    A   110        nop
+007F 0F                    A   111        nop
+0080 0F                    A   112        nop
+0081 2A F4                 A   113        djnz r2,tone_outer      ;[3] or [2] on exit
+0083 50E2                  A   114        pop r2
+0085 50E1                  A   115        pop r1
+0087 AF                    A   116        ret
+                           A   117        
+                           A   118        end

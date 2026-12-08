@@ -3,7 +3,8 @@
 ; Jacob Ladwig
 ; 12/15/26
 ;
-; Desc
+; Shift active LED left to right, looping back to start.
+; When it loops, sound a short tone.
 ;
 	PortA_addr:		equ 0fd0h
 	PortA_control:	equ 0fd1h
@@ -44,10 +45,11 @@ start:
 ; Rotate with delay
 ;
 begin:
-	rcf						;need C = 0 so only one 1 is in rotation
-	ld r0,#10000000b		;Leftmost LED on
+	rcf					;need C = 0 so only one 1 is in rotation
+						;(don't really need this since C=0 at power on)
+	ld r0,#10000000b	;Leftmost LED on
 shift_loop:
-	ldx PortA_out,r0		;update LEDs
+	ldx PortA_out,r0	;update LEDs
 	
 	;Now delay before next update
 shift_delay:

@@ -1,0 +1,112 @@
+Zilog eZ8 Encore! Macro Assembler Version 2.60 (24082004)                                        08-Dec-26     16:47:36     page:   1
+
+
+PC     Object              F  Line    Source F:\uP-Lab\520-349\Labs\CS\520.349\Z8F0421\keypad_display.asm
+                           A     1    ; Keypad/Display Action Program
+                           A     2    ; 520.349 Microprocessor Lab I
+                           A     3    ; Jacob Ladwig
+                           A     4    ; 12/15/26
+                           A     5    ;
+                           A     6    ; Reads new keypad presses via new_key, sounds an 800 Hz
+                           A     7    ; chirp on PB0, converts the key to 7-segment encoding,
+                           A     8    ; and scrolls digits right-to-left.
+                           A     9    ;
+                           A    10        segment code            ;flash ROM from 0000-0FFFh
+                           A    11        org 0
+0000 FFFF                  A    12        dw 0ffffh           ;options bytes at 0000/0001
+0002 01A7                  A    13        dw start            ;reset vector at 0002/0003
+                           A    14    
+                           A    15        include ioZ8.asm        ;get I/O routines
+                           B   329        list
+                           A    16    
+01A7                       A    17    start:  
+01A7 0100                  A    18        srp #00h            ;Register Pointer at bottom of RAM
+01A9 E9040FFE              A    19        ldx sph,#4
+01AD E9000FFF              A    20        ldx spl,#0          ;set SP to 400h, RAM is from 000-3FF
+                           A    21        
+                           A    22        ;portA config
+01B1 E9010FD0              A    23        ldx PortA_addr,#1               ;select data direction sub-reg
+01B5 E9000FD1              A    24        ldx PortA_control,#00000000b    ;DDSR, make it all output
+01B9 E9000FD0              A    25        ldx PortA_addr,#0               ;done working on PortA config
+                           A    26        
+                           A    27        ;portB config
+01BD E9000FD7              A    28        ldx PortB_out,#00000000b        ;pre-load PB0 off
+01C1 E9010FD4              A    29        ldx PortB_addr,#1               ;select data direction sub-register
+01C5 E9000FD5              A    30        ldx PortB_control,#00000000b    ;make DDSR all output
+01C9 E9000FD4              A    31        ldx PortB_addr,#0               ;done working on PortB config
+                           A    32        
+                           A    33        ;portC config
+01CD E9010FDB              A    34        ldx PortC_out,#00000001b        ;/input_strobe high
+01D1 E9010FD8              A    35        ldx PortC_addr,#1               ;select data direction sub-reg
+01D5 E9000FD9              A    36        ldx PortC_control,#00000000b    ;make DDSR all output
+01D9 E9000FD8              A    37        ldx PortC_addr,#0               ;done working on PortC config
+                           A    38    
+01DD 0C00                  A    39        ld r0,#00000000b        ;disable digit sink
+01DF D6 0012               A    40        call sink_latch
+                           A    41    ;
+                           A    42    ; Blank all digits then loop updates while waiting on new_key
+                           A    43    ;
+01E2                       A    44    begin:
+01E2 B010                  A    45        clr digit0
+01E4 B011                  A    46        clr digit1
+01E6 B012                  A    47        clr digit2
+01E8 B013                  A    48        clr digit3
+01EA B014                  A    49        clr digit4
+01EC B015                  A    50        clr digit5
+01EE B016                  A    51        clr digit6
+01F0 B017                  A    52        clr digit7
+01F2                       A    53    scroll_loop:
+01F2 D6 0185               A    54        call new_key
+01F5 D6 0111               A    55        call ascii_7seg
+01F8 70E0                  A    56        push r0
+01FA 0C32                  A    57        ld r0,#50
+01FC D6 0220               A    58        call tone
+01FF 50E0                  A    59        pop r0
+0201 D6 0207               A    60        call scroll_left
+0204 8D 01F2               A    61        jp scroll_loop
+                           A    62    ;
+                           A    63    ; Updates 7_seg digits by shifting left; r0 into rightmost
+                           A    64    ;
+0207                       A    65    scroll_left:
+0207 E41617                A    66        ld digit7,digit6
+020A E41516                A    67        ld digit6,digit5
+020D E41415                A    68        ld digit5,digit4
+0210 E41314                A    69        ld digit4,digit3
+0213 E41213                A    70        ld digit3,digit2
+0216 E41112                A    71        ld digit2,digit1
+0219 E41011                A    72        ld digit1,digit0
+021C E4E010                A    73        ld digit0,r0
+021F AF                    A    74        ret
+                           A    75    ;
+                           A    76    ; Sound a 800 Hz tone for r0 cycles.
+                           A    77    ; Requires PB0 wired from J9 pin 2 to the audio amp input (J17 pin 9).
+                           A    78    ;
+                           A    79    ; Destroys r0
+                           A    80    ;
+0220                       A    81    tone:
+0220 49010FD7              A    82        orx PortB_out,#00000001b    ;sound tone
+0224 D6 0231               A    83        call tone_delay
+0227 59FE0FD7              A    84        andx PortB_out,#11111110b   ;tone off
+022B D6 0231               A    85        call tone_delay
+022E 0A F0                 A    86        djnz r0,tone
+0230 AF                    A    87        ret
+0231                       A    88    tone_delay:
+0231 70E1                  A    89        push r1                 ;inner loop counter
+0233 70E2                  A    90        push r2                 ;outer loop counter
+0235 2C38                  A    91        ld r2,#56d
+0237                       A    92    tone_outer:
+0237 1C41                  A    93        ld r1,#65d
+0239                       A    94    tone_inner:
+0239 1A FE                 A    95        djnz r1,tone_inner      ;[3] or [2] on exit
+023B 0F                    A    96        nop                     ;[1] per, 6 total
+023C 0F                    A    97        nop
+023D 0F                    A    98        nop
+023E 0F                    A    99        nop
+023F 0F                    A   100        nop
+0240 0F                    A   101        nop
+0241 2A F4                 A   102        djnz r2,tone_outer      ;[3] or [2] on exit
+0243 50E2                  A   103        pop r2
+0245 50E1                  A   104        pop r1
+0247 AF                    A   105        ret
+                           A   106        
+                           A   107        end
