@@ -29,17 +29,13 @@ start:
 	ldx spl,#0			;set SP to 400h, RAM is from 000-3FF
 	
 	;portA config for LEDs
-	ldx PortA_out,#11111111b		;pre-load LEDs off
-	ldx PortA_addr,#2				;select alt function sub-reg
-	ldx PortA_control,#00000000b 	;set PA0-7 as I/O for LEDs
+	ldx PortA_out,#00000000b		;pre-load LEDs off
 	ldx PortA_addr,#1				;select data direction sub-reg
 	ldx PortA_control,#00000000b	;DDSR, make it all output
 	ldx PortA_addr,#0				;done working on PortA config
 	
 	;portB config for Audio (we only need PB0)
 	ldx PortB_out,#00000000b		;pre-load PB0 off
-	ldx PortB_addr,#2				;select alt function sub-reg
-	ldx PortB_control,#11111110b 	;set PB0 as I/O
 	ldx PortB_addr,#1				;select data direction sub-register
 	ldx PortB_control,#11111110b	;make DDSR PB0 output
 	ldx PortB_addr,#0				;done working on PortB config
@@ -48,8 +44,8 @@ start:
 ; Rotate with delay
 ;
 begin:
-	scf						;need C = 1 so only one 0 is in rotation
-	ld r0,#01111111b		;Leftmost LED on
+	rcf						;need C = 0 so only one 1 is in rotation
+	ld r0,#10000000b		;Leftmost LED on
 shift_loop:
 	ldx PortA_out,r0		;update LEDs
 	
@@ -73,13 +69,14 @@ delay2:
 
 	rrc r0					;new pattern in r0
 	
-	;Now, if C is not set, sound the tone and RRC again
-	jp C,next
+	;Now, if C is set, sound the tone and RRC again
+	jp NC,next
 sound:
 	rrc r0
 	push r0
 	ld r0,#50
-	call tone				;does not modify C so we don't need scf
+	call tone
+	rcf
 	pop r0
 next:
 	jp shift_loop

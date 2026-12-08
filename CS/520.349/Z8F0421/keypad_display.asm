@@ -20,16 +20,12 @@ start:
 	ldx spl,#0			;set SP to 400h, RAM is from 000-3FF
 	
 	;portA config
-	ldx PortA_addr,#2				;select alt function sub-reg
-	ldx PortA_control,#00000000b 	;set PA0-7 as I/O for LEDs
 	ldx PortA_addr,#1				;select data direction sub-reg
 	ldx PortA_control,#00000000b	;DDSR, make it all output
 	ldx PortA_addr,#0				;done working on PortA config
 	
 	;portB config
 	ldx PortB_out,#00000000b		;pre-load PB0 off
-	ldx PortB_addr,#2				;select alt function sub-reg
-	ldx PortB_control,#00000000b 	;set all as I/O
 	ldx PortB_addr,#1				;select data direction sub-register
 	ldx PortB_control,#00000000b	;make DDSR all output
 	ldx PortB_addr,#0				;done working on PortB config
